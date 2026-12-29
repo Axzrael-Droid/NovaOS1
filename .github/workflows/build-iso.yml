@@ -1,0 +1,53 @@
+name: Build NovaOS ISOs (32 & 64 bits)
+on:
+ workflow_dispatch: {}
+permissions:
+ contents: read
+jobs:
+ build-iso:
+ runs-on: ubuntu-latest
+ strategy:
+ fail-fast: false
+ matrix:
+ arch: [amd64, i386]
+ steps:
+ - name: Checkout repository
+ uses: actions/checkout@v4
+ - name: Free up disk space on runner
+ run: |
+ sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/
+hostedtoolcache/CodeQL
+ df -h
+ - name: Install live-build dependencies
+ run: |
+ sudo apt-get update
+ sudo apt-get install -y live-build debootstrap squashfs-tools xorriso grub-pc-bin
+grub-efi-amd64-bin mtools
+name: Prepare architecture package list
+ run: |
+ chmod +x config/hooks/live/*.hook.chroot
+ mkdir -p build/config
+ cp -r config/hooks build/config/
+ cp -r config/includes.chroot build/config/
+ mkdir -p build/config/package-lists
+ cp config/package-lists/common.list.chroot build/config/package-lists/
+ cp config/package-lists/${{ matrix.arch }}.list.chroot build/config/package-lists/
+ - name: Build NovaOS (${{ matrix.arch }})
+ run: |
+ cd build
+ sudo lb clean --purge
+ sudo lb config --distribution bookworm --architectures $
+{{ matrix.arch }} --binary-images iso-hybrid --archive-areas "main
+contrib non-free non-free-firmware" --bootappend-live "boot=live components
+locales=es_ES.UTF-8 keyboard-layouts=es username=novaos hostname=novaos" --isoapplication "NovaOS Live" --iso-volume "NovaOS-1.0-${{ matrix.arch }}"
+ sudo lb build
+ - name: Rename ISO
+ run: |
+ mv build/*.iso build/NovaOS-1.0-${{ matrix.arch }}.iso
+ - name: Upload ISO artifact
+ uses: actions/upload-artifact@v4
+ with:
+ name: NovaOS-1.0-${{ matrix.arch }}
+ path: build/NovaOS-1.0-${{ matrix.arch }}.iso
+ if-no-files-found: error
+ retention-days: 7
