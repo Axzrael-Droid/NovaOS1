@@ -1,5 +1,4 @@
 name: Build NovaOS ISOs (32 & 64 bits)
-
 on:
   workflow_dispatch: {}
 
